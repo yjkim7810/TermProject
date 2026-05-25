@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DCA Coin 대시보드 - GIWA Sepolia</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body {
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #0f1117;
+            color: #e2e8f0;
+        }
+
+        /* ── 전체 앱 레이아웃: 헤더 + 콘텐츠 ── */
+        .app {
+            display: grid;
+            grid-template-rows: 54px 1fr;
+            height: 100vh;
+            padding: 10px;
+            gap: 10px;
+        }
+
+        /* ── 컬럼별 카드 stretch 규칙 ── */
+
+        /* 왼쪽: 4개 카드가 높이를 균등 분배 */
+        .col-left .card { flex: 1; min-height: 0; }
+
+        /* 가운데: 자동봇 카드만 늘어남, 수동매수는 고정 */
+        .col-mid  .card-auto   { flex: 1; min-height: 0; }
+        .col-mid  .card-manual { flex-shrink: 0; }
+
+        /* ── 헤더 ── */
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #1e2130;
+            border: 1px solid #2d3148;
+            border-radius: 12px;
+            padding: 0 16px;
+        }
+        .header h1 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            white-space: nowrap;
+            color: #fff;
+        }
+        .header h1 span { color: #6366f1; }
+        .header-spacer { flex: 1; }
+        #networkStatus {
+            font-size: 0.78rem;
+            white-space: nowrap;
+        }
+        #walletAddress {
+            font-size: 0.72rem;
+            color: #7c84a3;
+            white-space: nowrap;
+            max-width: 180px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #connectBtn {
+            padding: 7px 14px;
+            background: #6366f1;
+            color: #fff;
+            font-size: 0.82rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background .2s;
+            flex-shrink: 0;
+        }
+        #connectBtn:hover { background: #4f46e5; }
+        #connectBtn.connected { background: #16a34a; cursor: default; }
+
+        /* ── 3단 콘텐츠 영역 ── */
+        .content {
+            display: grid;
+            grid-template-columns: 185px 1fr 1fr;
+            gap: 10px;
+            min-height: 0;
+        }
+
+        /* ── 각 컬럼 ── */
+        .col {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* ── 카드 공통 ── */
+        .card {
+            background: #1e2130;
+            border: 1px solid #2d3148;
+            border-radius: 12px;
+            padding: 12px 14px;
+            flex-shrink: 0;
+        }
+        .card.grow {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .card-title {
+            font-size: 0.68rem;
+            font-weight: 600;
+            letter-spacing: .07em;
+            color: #7c84a3;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+        .card-value { font-size: 1.3rem; font-weight: 700; color: #fff; }
+        .card-sub   { font-size: 0.72rem; color: #7c84a3; margin-top: 3px; }
+
+        /* ── 공포/탐욕 바 ── */
+        .fgi-bar-wrap {
+            margin-top: 8px;
+            background: #0f1117;
+            border-radius: 999px;
+            height: 7px;
+            overflow: hidden;
+        }
+        .fgi-bar { height: 100%; border-radius: 999px; transition: width .5s, background .5s; }
+        .fgi-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.62rem;
+            color: #7c84a3;
+            margin-top: 4px;
+        }
+
+        /* ── 자동 봇 패널 ── */
+        /* 카드 내부를 flex 컬럼으로 만들어 버튼이 하단에 붙도록 */
+        .card-auto {
+            display: flex;
+            flex-direction: column;
+        }
+        .card-auto .auto-spacer { flex: 1; } /* 남은 공간 채우기 */
+
+        .auto-info-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .auto-info-box {
+            flex: 1;
+            background: #0f1117;
+            border-radius: 10px;
+            padding: 8px 10px;
+            text-align: center;
+        }
+        .aib-label { font-size: 0.62rem; color: #7c84a3; margin-bottom: 3px; }
+        .aib-val   { font-size: 0.95rem; font-weight: 700; color: #fff; }
+
+        /* 카운트다운 링 */
+        .countdown-wrap { position: relative; width: 60px; height: 60px; flex-shrink: 0; }
+        .countdown-wrap svg { position: absolute; top:0; left:0; transform: rotate(-90deg); }
+        .countdown-ring { fill: none; stroke: #2d3148; stroke-width: 5; }
+        .countdown-prog {
+            fill: none; stroke: #6366f1; stroke-width: 5;
+            stroke-dasharray: 163; stroke-dashoffset: 0;
+            stroke-linecap: round; transition: stroke-dashoffset .9s linear, stroke .3s;
+        }
+        .countdown-num {
+            position: absolute; inset: 0;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem; font-weight: 700; color: #fff;
+        }
+
+        #autoBtn {
+            width: 100%; padding: 11px;
+            font-size: 0.95rem; font-weight: 700;
+            border: none; border-radius: 10px; cursor: pointer; transition: background .2s;
+        }
+        #autoBtn.start { background: #6366f1; color: #fff; }
+        #autoBtn.start:hover { background: #4f46e5; }
+        #autoBtn.stop  { background: #dc2626; color: #fff; }
+        #autoBtn.stop:hover  { background: #b91c1c; }
+        #autoBtn:disabled { background: #3a3d55; color: #7c84a3; cursor: not-allowed; }
+
+        #txStatus {
+            margin-top: 8px;
+            font-size: 0.8rem;
+            min-height: 18px;
+            text-align: center;
+        }
+        #txStatus a { color: #818cf8; }
+
+        /* ── 수동 매수 ── */
+        .buy-row { display: flex; gap: 8px; margin-top: 8px; }
+        .buy-row input {
+            flex: 1; padding: 8px 10px;
+            background: #0f1117; border: 1px solid #2d3148;
+            border-radius: 8px; color: #fff; font-size: 0.88rem;
+        }
+        .buy-row input:focus { outline: none; border-color: #6366f1; }
+        #buyBtn {
+            padding: 8px 14px;
+            background: #6366f1; color: #fff;
+            font-size: 0.85rem; font-weight: 700;
+            border: none; border-radius: 8px; cursor: pointer;
+            white-space: nowrap; transition: background .2s;
+        }
+        #buyBtn:hover:not(:disabled) { background: #4f46e5; }
+        #buyBtn:disabled { background: #3a3d55; color: #7c84a3; cursor: not-allowed; }
+        #manualStatus { margin-top: 6px; font-size: 0.78rem; text-align: center; }
+        #manualStatus a { color: #818cf8; }
+
+        /* ── 차트 ── */
+        .chart-inner { flex: 1; min-height: 0; position: relative; }
+
+        /* ── 히스토리 ── */
+        .history-list {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .history-item {
+            background: #0f1117;
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-size: 0.75rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .hi-left  { color: #a5b4fc; line-height: 1.5; }
+        .hi-right { color: #4ade80; font-weight: 600; white-space: nowrap; }
+        .hi-left a { color: #818cf8; font-size: 0.7rem; }
+    </style>
+</head>
+<body>
+<div class="app">
+
+    <!-- ── 헤더 ── -->
+    <div class="header">
+        <h1>🪙 <span>DCA Coin</span> 대시보드</h1>
+        <div class="header-spacer"></div>
+        <div id="networkStatus"></div>
+        <div id="walletAddress">지갑 미연결</div>
+        <button id="connectBtn" onclick="connectWallet()">🦊 MetaMask 연결</button>
+    </div>
+
+    <!-- ── 3단 콘텐츠 ── -->
+    <div class="content">
+
+        <!-- ① 왼쪽: 잔고 + 지수 -->
+        <div class="col col-left">
+
+            <div class="card">
+                <div class="card-title">💎 GIWA 잔고</div>
+                <div class="card-value" id="giwaBalance">—</div>
+                <div class="card-sub">네이티브 토큰</div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">🪙 DCA Coin 잔고</div>
+                <div class="card-value" id="dcacBalance">—</div>
+                <div class="card-sub">내가 만든 토큰 (DCAC)</div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">📊 공포/탐욕 지수</div>
+                <div class="card-value" id="fgiValue">—</div>
+                <div class="card-sub" id="fgiLabel">로딩 중...</div>
+                <div class="fgi-bar-wrap"><div class="fgi-bar" id="fgiBar" style="width:0%"></div></div>
+                <div class="fgi-label"><span>극도공포</span><span>극도탐욕</span></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">⚖️ 봇 추천 매수 비중</div>
+                <div class="card-value" id="weightValue">—</div>
+                <div class="card-sub" id="weightDesc">지수 로딩 중...</div>
+            </div>
+
+        </div>
+
+        <!-- ② 가운데: 자동봇 + 수동매수 -->
+        <div class="col col-mid">
+
+            <div class="card card-auto">
+                <div class="card-title">🤖 자동 DCA 봇 (10초마다 자동 매수)</div>
+
+                <div class="auto-info-row">
+                    <div class="auto-info-box">
+                        <div class="aib-label">기본 투자금</div>
+                        <div class="aib-val" id="baseAmountDisplay">0.0001 GIWA</div>
+                    </div>
+                    <div class="auto-info-box">
+                        <div class="aib-label">이번 회차</div>
+                        <div class="aib-val" id="thisRoundAmount">—</div>
+                    </div>
+                    <div class="auto-info-box">
+                        <div class="aib-label">총 매수 횟수</div>
+                        <div class="aib-val" id="buyCount">0</div>
+                    </div>
+                    <div class="countdown-wrap">
+                        <svg width="60" height="60" viewBox="0 0 60 60">
+                            <circle class="countdown-ring" cx="30" cy="30" r="26"/>
+                            <circle class="countdown-prog" id="countdownRing" cx="30" cy="30" r="26"/>
+                        </svg>
+                        <div class="countdown-num" id="countdownNum">10</div>
+                    </div>
+                </div>
+
+                <div class="auto-spacer"></div>
+                <button id="autoBtn" class="start" disabled onclick="toggleAuto()">▶ 자동 매수 시작</button>
+                <div id="txStatus"></div>
+            </div>
+
+            <div class="card card-manual">
+                <div class="card-title">💸 수동 매수 (GIWA → DCA Coin)</div>
+                <div class="card-sub">1 GIWA = 100 DCAC</div>
+                <div class="buy-row">
+                    <input type="number" id="buyAmount" value="0.0001" step="0.0001" min="0.0001">
+                    <button id="buyBtn" disabled onclick="manualBuy()">매수하기</button>
+                </div>
+                <div id="manualStatus"></div>
+            </div>
+
+        </div>
+
+        <!-- ③ 오른쪽: 차트 + 히스토리 -->
+        <div class="col">
+
+            <div class="card grow">
+                <div class="card-title">📈 DCA Coin 잔고 변화</div>
+                <div class="chart-inner">
+                    <canvas id="balanceChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card grow">
+                <div class="card-title">🕒 매수 히스토리</div>
+                <div class="history-list" id="historyList">
+                    <div id="historyEmpty" style="color:#7c84a3; font-size:0.8rem; text-align:center; padding:12px;">
+                        자동 매수 시작 후 기록이 표시됩니다.
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div><!-- .content -->
+</div><!-- .app -->
+
+<script>
+    // ============================================================
+    //  설정
+    // ============================================================
+    const CONTRACT_ADDRESS  = "0xa4C1c23fc6E2c6331510dAE164A531fCe34b8437";
+    const GIWA_CHAIN_HEX    = "0x164CE"; // 91342
+    const BASE_GIWA         = 0.0001;
+    const AUTO_INTERVAL_SEC = 10;
+
+    const CONTRACT_ABI = [
+        { "inputs": [], "name": "buyTokens", "outputs": [], "stateMutability": "payable", "type": "function" },
+        { "inputs": [{"internalType":"address","name":"account","type":"address"}],
+          "name": "balanceOf", "outputs": [{"internalType":"uint256","name":"","type":"uint256"}],
+          "stateMutability": "view", "type": "function" }
+    ];
+
+    // ============================================================
+    //  상태
+    // ============================================================
+    let provider, signer, contract;
+    let autoInterval   = null;
+    let countdownTimer = null;
+    let countdown      = AUTO_INTERVAL_SEC;
+    let buyCount       = 0;
+    let fgiWeight      = 1.0;
+    let isBuying       = false;
+    let chartLabels    = [], chartData = [];
+
+    // ── 차트 ──────────────────────────────────────────────────
+    const ctx = document.getElementById('balanceChart').getContext('2d');
+    const balanceChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: chartLabels,
+            datasets: [{
+                label: 'DCAC 잔고',
+                data: chartData,
+                borderColor: '#6366f1',
+                backgroundColor: 'rgba(99,102,241,0.15)',
+                borderWidth: 2, fill: true, tension: 0.3,
+                pointBackgroundColor: '#6366f1'
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            scales: {
+                x: { ticks: { color: '#7c84a3', font:{size:10} }, grid: { color: '#1e2130' } },
+                y: { beginAtZero: true, ticks: { color: '#7c84a3', font:{size:10} }, grid: { color: '#2d3148' } }
+            },
+            plugins: { legend: { labels: { color: '#e2e8f0', font:{size:11} } } }
+        }
+    });
+
+    // ============================================================
+    //  공포/탐욕 지수
+    // ============================================================
+    async function loadFearGreed() {
+        try {
+            const res  = await fetch("https://api.alternative.me/fng/");
+            const data = await res.json();
+            const val  = parseInt(data.data[0].value);
+            const name = data.data[0].value_classification;
+
+            document.getElementById('fgiValue').textContent = val;
+            document.getElementById('fgiLabel').textContent = name;
+            document.getElementById('fgiBar').style.width   = val + '%';
+
+            let color, weight, desc;
+            if      (val <= 25) { color='#ef4444'; weight=2.0; desc='극도의 공포 — 2배 매수'; }
+            else if (val <= 45) { color='#f97316'; weight=1.5; desc='공포 — 1.5배 매수'; }
+            else if (val <= 55) { color='#94a3b8'; weight=1.0; desc='중립 — 기본 매수'; }
+            else if (val <= 75) { color='#22c55e'; weight=0.5; desc='탐욕 — 절반 매수'; }
+            else                { color='#16a34a'; weight=0.0; desc='극도의 탐욕 — 매수 중단'; }
+
+            document.getElementById('fgiBar').style.background  = color;
+            document.getElementById('fgiValue').style.color      = color;
+            document.getElementById('weightValue').textContent    = (weight * 100) + '%';
+            document.getElementById('weightDesc').textContent     = desc;
+            document.getElementById('weightValue').style.color    = color;
+
+            fgiWeight = weight;
+            updateRoundAmount();
+        } catch(e) {
+            document.getElementById('fgiLabel').textContent = 'API 로드 실패';
+        }
+    }
+
+    function updateRoundAmount() {
+        const amount = (BASE_GIWA * fgiWeight).toFixed(6);
+        document.getElementById('thisRoundAmount').textContent =
+            fgiWeight === 0 ? '중단' : amount + ' G';
+    }
+
+    // ============================================================
+    //  MetaMask 연결
+    // ============================================================
+    async function connectWallet() {
+        if (typeof window.ethereum === 'undefined') { alert('MetaMask를 설치해주세요!'); return; }
+        try {
+            await window.ethereum.request({ method: 'eth_requestAccounts' });
+
+            try {
+                await window.ethereum.request({
+                    method: 'wallet_switchEthereumChain',
+                    params: [{ chainId: GIWA_CHAIN_HEX }]
+                });
+            } catch (e) {
+                if (e.code === 4902) {
+                    await window.ethereum.request({
+                        method: 'wallet_addEthereumChain',
+                        params: [{
+                            chainId: GIWA_CHAIN_HEX, chainName: 'GIWA Sepolia',
+                            nativeCurrency: { name:'ETH', symbol:'ETH', decimals:18 },
+                            rpcUrls: ['https://sepolia-rpc.giwa.io/'],
+                            blockExplorerUrls: ['https://sepolia-explorer.giwa.io']
+                        }]
+                    });
+                }
+            }
+
+            provider = new ethers.providers.Web3Provider(window.ethereum, "any");
+            signer   = provider.getSigner();
+            contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+
+            const address = await signer.getAddress();
+            document.getElementById('connectBtn').textContent = '✅ ' + address.slice(0,6) + '...' + address.slice(-4);
+            document.getElementById('connectBtn').classList.add('connected');
+            document.getElementById('connectBtn').onclick = null;
+            document.getElementById('walletAddress').textContent = address.slice(0,8) + '...' + address.slice(-6);
+            document.getElementById('autoBtn').disabled = false;
+            document.getElementById('buyBtn').disabled  = false;
+
+            await refreshBalances();
+            await showNetworkStatus();
+            window.ethereum.on('accountsChanged', () => location.reload());
+            window.ethereum.on('chainChanged', async () => { await showNetworkStatus(); });
+        } catch(e) {
+            setStatus('red', '연결 실패: ' + (e.message || e));
+        }
+    }
+
+    // ============================================================
+    //  잔고 갱신
+    // ============================================================
+    async function refreshBalances() {
+        if (!signer) return;
+        try {
+            const addr    = await signer.getAddress();
+            const giwaWei = await provider.getBalance(addr);
+            const giwaVal = parseFloat(ethers.utils.formatEther(giwaWei));
+            document.getElementById('giwaBalance').textContent = giwaVal.toFixed(5) + ' GIWA';
+
+            const dcacWei = await contract.balanceOf(addr);
+            const dcacVal = parseFloat(ethers.utils.formatUnits(dcacWei, 18));
+            document.getElementById('dcacBalance').textContent = dcacVal.toFixed(4) + ' DCAC';
+
+            const now = new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+            chartLabels.push(now); chartData.push(dcacVal);
+            if (chartLabels.length > 20) { chartLabels.shift(); chartData.shift(); }
+            balanceChart.update();
+        } catch(e) { console.error(e); }
+    }
+
+    // ============================================================
+    //  카운트다운 링 (SVG circumference: 2π×26 ≈ 163)
+    // ============================================================
+    function startCountdown() {
+        const ring = document.getElementById('countdownRing');
+        const num  = document.getElementById('countdownNum');
+        const C    = 163;
+
+        countdown = AUTO_INTERVAL_SEC;
+        num.textContent = countdown;
+        ring.style.strokeDashoffset = 0;
+
+        if (countdownTimer) clearInterval(countdownTimer);
+        countdownTimer = setInterval(() => {
+            countdown--;
+            num.textContent = Math.max(countdown, 0);
+            ring.style.strokeDashoffset = C * (1 - countdown / AUTO_INTERVAL_SEC);
+            ring.style.stroke = countdown <= 3 ? '#f97316' : '#6366f1';
+        }, 1000);
+    }
+
+    function stopCountdown() {
+        if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+        document.getElementById('countdownNum').textContent = AUTO_INTERVAL_SEC;
+        document.getElementById('countdownRing').style.strokeDashoffset = 0;
+        document.getElementById('countdownRing').style.stroke = '#6366f1';
+    }
+
+    // ============================================================
+    //  자동 매수 토글
+    // ============================================================
+    function toggleAuto() {
+        if (autoInterval) {
+            clearInterval(autoInterval);
+            autoInterval = null;
+            stopCountdown();
+            document.getElementById('autoBtn').textContent = '▶ 자동 매수 시작';
+            document.getElementById('autoBtn').className   = 'start';
+            setStatus('', '자동 매수가 중지되었습니다.');
+        } else {
+            document.getElementById('autoBtn').textContent = '⏹ 자동 매수 중지';
+            document.getElementById('autoBtn').className   = 'stop';
+            autoBuy();
+            startCountdown();
+            autoInterval = setInterval(async () => {
+                if (isBuying) { setStatus('blue', '⏳ 이전 트랜잭션 처리 중...'); startCountdown(); return; }
+                autoBuy();
+                startCountdown();
+            }, AUTO_INTERVAL_SEC * 1000);
+        }
+    }
+
+    // ============================================================
+    //  자동 매수
+    // ============================================================
+    async function autoBuy() {
+        if (isBuying) return;
+        if (fgiWeight === 0) { setStatus('orange', '🛑 극도의 탐욕 — 이번 회차 건너뜀'); return; }
+        await executeBuy(parseFloat((BASE_GIWA * fgiWeight).toFixed(6)), true);
+    }
+
+    // ============================================================
+    //  수동 매수
+    // ============================================================
+    async function manualBuy() {
+        const amount = parseFloat(document.getElementById('buyAmount').value);
+        if (!amount || amount <= 0) { setManualStatus('red', 'GIWA 수량을 입력하세요.'); return; }
+        await executeBuy(amount, false);
+    }
+
+    // ============================================================
+    //  체인 확인 & 강제 전환
+    // ============================================================
+    async function ensureGiwaNetwork() {
+        const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+        if (parseInt(chainId, 16) === 91342) return true;
+
+        try {
+            await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: GIWA_CHAIN_HEX }] });
+        } catch (e) {
+            if (e.code === 4902) {
+                await window.ethereum.request({ method: 'wallet_addEthereumChain', params: [{
+                    chainId: GIWA_CHAIN_HEX, chainName: 'GIWA Sepolia',
+                    nativeCurrency: { name:'ETH', symbol:'ETH', decimals:18 },
+                    rpcUrls: ['https://sepolia-rpc.giwa.io/'],
+                    blockExplorerUrls: ['https://sepolia-explorer.giwa.io']
+                }]});
+            } else { throw new Error('GIWA Sepolia로 네트워크를 전환해주세요.'); }
+        }
+
+        provider = new ethers.providers.Web3Provider(window.ethereum, "any");
+        signer   = provider.getSigner();
+        contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+        return true;
+    }
+
+    // ============================================================
+    //  공통 매수 로직
+    // ============================================================
+    async function executeBuy(amount, isAuto) {
+        if (!signer) return;
+        isBuying = true;
+        if (isAuto) setStatus('blue', `⏳ ${amount} GIWA 매수 요청 중...`);
+        else        setManualStatus('blue', `⏳ ${amount} GIWA 매수 요청 중...`);
+
+        try {
+            await ensureGiwaNetwork();
+
+            const fromAddr = await signer.getAddress();
+            const valueHex = ethers.utils.parseEther(amount.toString()).toHexString();
+            const data     = contract.interface.encodeFunctionData('buyTokens');
+
+            const txHash = await window.ethereum.request({
+                method: 'eth_sendTransaction',
+                params: [{ from: fromAddr, to: CONTRACT_ADDRESS, value: valueHex, data, gas: '0x30D40' }]
+            });
+
+            if (isAuto) setStatus('blue', `⏳ 확인 중... (${txHash.slice(0,10)}...)`);
+            else        setManualStatus('blue', `⏳ 확인 중... (${txHash.slice(0,10)}...)`);
+
+            await provider.waitForTransaction(txHash);
+
+            const dcacGot = (amount * 100).toFixed(4);
+            buyCount++;
+            document.getElementById('buyCount').textContent = buyCount;
+
+            if (isAuto) setStatus('green',
+                `✅ ${amount} GIWA → ${dcacGot} DCAC &nbsp;<a href="https://sepolia-explorer.giwa.io/tx/${txHash}" target="_blank">탐색기 →</a>`);
+            else        setManualStatus('green',
+                `✅ ${amount} GIWA → ${dcacGot} DCAC &nbsp;<a href="https://sepolia-explorer.giwa.io/tx/${txHash}" target="_blank">탐색기 →</a>`);
+
+            addHistory(amount, dcacGot, txHash, isAuto ? '자동' : '수동');
+            await refreshBalances();
+        } catch(e) {
+            const msg = e.reason || e.message || '알 수 없는 오류';
+            if (isAuto) setStatus('red', '❌ ' + msg);
+            else        setManualStatus('red', '❌ ' + msg);
+        } finally {
+            isBuying = false;
+        }
+    }
+
+    // ============================================================
+    //  히스토리
+    // ============================================================
+    function addHistory(giwa, dcac, hash, type) {
+        const empty = document.getElementById('historyEmpty');
+        if (empty) empty.remove();
+
+        const list  = document.getElementById('historyList');
+        const now   = new Date().toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+        const badge = type === '자동'
+            ? '<span style="background:#312e81;color:#a5b4fc;padding:1px 6px;border-radius:4px;font-size:0.68rem">자동</span>'
+            : '<span style="background:#14532d;color:#86efac;padding:1px 6px;border-radius:4px;font-size:0.68rem">수동</span>';
+
+        const item = document.createElement('div');
+        item.className = 'history-item';
+        item.innerHTML = `
+            <div class="hi-left">
+                ${badge} ${now}<br>
+                <a href="https://sepolia-explorer.giwa.io/tx/${hash}" target="_blank">${hash.slice(0,10)}...${hash.slice(-4)}</a>
+            </div>
+            <div class="hi-right">${giwa}G → ${dcac} DCAC</div>`;
+        list.prepend(item);
+    }
+
+    // ============================================================
+    //  상태 메시지
+    // ============================================================
+    function setStatus(color, html) {
+        const el = document.getElementById('txStatus');
+        const map = { red:'#f87171', blue:'#93c5fd', green:'#4ade80', orange:'#fb923c', '':'#7c84a3' };
+        el.style.color = map[color] || '#e2e8f0';
+        el.innerHTML = html;
+    }
+    function setManualStatus(color, html) {
+        const el = document.getElementById('manualStatus');
+        const map = { red:'#f87171', blue:'#93c5fd', green:'#4ade80' };
+        el.style.color = map[color] || '#e2e8f0';
+        el.innerHTML = html;
+    }
+
+    // ============================================================
+    //  네트워크 상태 표시
+    // ============================================================
+    async function showNetworkStatus() {
+        const el = document.getElementById('networkStatus');
+        if (!el) return;
+        try {
+            const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+            const id = parseInt(chainId, 16);
+            if (id === 91342) {
+                el.innerHTML = '🟢 <strong style="color:#4ade80">GIWA Sepolia</strong>';
+            } else {
+                el.innerHTML = `🔴 <strong style="color:#f87171">잘못된 네트워크 (${id})</strong>`;
+            }
+        } catch(e) {}
+    }
+
+    // ============================================================
+    //  초기 실행
+    // ============================================================
+    loadFearGreed();
+</script>
+</body>
+</html>

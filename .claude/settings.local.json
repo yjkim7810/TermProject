@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:docs.giwa.io)",
+      "PowerShell(Move-Item \"C:\\\\Users\\\\kyj78\\\\Desktop\\\\Blockchain_project\\\\practice.py\" \"C:\\\\Users\\\\kyj78\\\\Desktop\\\\Blockchain_project\\\\dca_bot.py\")"
+    ]
+  }
+}

@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Market Sentiment DCA Bot - Giwa Ecosystem</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fcfaf7; 
+            color: #2d2d2d;
+            scroll-behavior: smooth;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 650px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 320px;
+            max-height: 400px;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(230, 230, 230, 0.5);
+            border-radius: 1.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .tech-tag {
+            background: #f3f4f6;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #4b5563;
+            display: inline-block;
+            margin-right: 4px;
+            margin-bottom: 8px;
+        }
+    </style>
+</head>
+<body class="overflow-x-hidden">
+
+<nav class="fixed top-0 w-full z-50 bg-white/70 backdrop-blur-md border-b border-gray-100">
+    <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+            <div class="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold italic">G</div>
+            <span class="font-bold text-xl tracking-tight">Giwa <span class="text-indigo-600">DCA</span></span>
+        </div>
+        <div class="hidden md:flex space-x-6 text-sm font-semibold text-gray-600">
+            <a href="#concept" class="hover:text-indigo-600 transition-colors">Concept</a>
+            <a href="#simulator" class="hover:text-indigo-600 transition-colors">Simulator</a>
+            <a href="#proposal" class="hover:text-indigo-600 transition-colors text-indigo-600">Project Proposal</a>
+        </div>
+    </div>
+</nav>
+
+<main class="pt-24 pb-12 px-6">
+    <!-- 1. Concept Section -->
+    <section id="concept" class="max-w-7xl mx-auto mb-16 text-center">
+        <div class="inline-block px-4 py-1.5 mb-6 text-sm font-semibold text-indigo-600 bg-indigo-50 rounded-full border border-indigo-100">
+            블록체인실습 Project
+        </div>
+        <h1 class="text-5xl md:text-6xl font-extrabold mb-6 leading-tight">
+            공포/탐욕 지수를 이용한<br>
+            <span class="gradient-text">코인모으기</span>
+        </h1>
+        <p class="text-xl text-gray-600 max-w-2xl mx-auto mb-10 leading-relaxed">
+            인간의 감정을 배제하고, 시장 심리를 분석하여 최적의 비중으로 코인을 모아가는 자동 적립식 투자(DCA) 봇입니다.
+        </p>
+    </section>
+
+    <!-- 2. Simulator Section -->
+    <section id="simulator" class="max-w-7xl mx-auto mb-32 scroll-mt-24">
+        <div class="text-center mb-12">
+            <h2 class="text-3xl font-extrabold mb-4">코인 모으기 시뮬레이터</h2>
+            <p class="text-gray-600">공포/탐욕 지수를 변경해가며 시장 상황에 따라 코인이 어떻게 적립되는지 체험해 보세요.</p>
+        </div>
+
+        <div class="grid lg:grid-cols-3 gap-8 items-start">
+            <div class="lg:col-span-1 space-y-6">
+                <div class="glass-card p-8 shadow-sm border-t-4 border-indigo-500">
+                    <h4 class="font-bold mb-6 text-lg flex items-center gap-2">🕹️ 시장 상황 설정</h4>
+                    <div class="space-y-6">
+                        <div>
+                            <div class="flex justify-between mb-2">
+                                <label class="text-sm font-medium text-gray-700">Fear & Greed Index</label>
+                                <span id="index-value" class="font-bold text-indigo-600">50</span>
+                            </div>
+                            <input id="index-slider" type="range" min="0" max="100" value="50" 
+                                   class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                            <div class="flex justify-between mt-2 text-xs text-gray-400 font-medium">
+                                <span>극도의 공포 (하락장)</span>
+                                <span>극도의 탐욕 (상승장)</span>
+                            </div>
+                        </div>
+
+                        <div class="p-4 bg-gray-50 rounded-xl border border-gray-100 flex justify-between items-center">
+                            <span class="text-sm text-gray-600">현재 예상 코인 가격:</span>
+                            <span id="current-price" class="font-bold text-gray-900">$1,000</span>
+                        </div>
+
+                        <button id="invest-btn" onclick="simulateInvest()" class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition-colors shadow-lg shadow-indigo-200 flex justify-center items-center gap-2">
+                            <span>💸 현재 지수로 투자 집행</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="glass-card p-8 shadow-sm bg-gradient-to-br from-indigo-900 to-purple-900 text-white border-none">
+                    <h4 class="font-bold mb-6 text-lg text-indigo-200 flex items-center gap-2">💼 내 포트폴리오</h4>
+                    
+                    <div class="space-y-6">
+                        <div>
+                            <p class="text-sm text-indigo-300 mb-1">총 모은 코인 (GIWA)</p>
+                            <p id="total-coins" class="text-3xl font-extrabold text-white">0.0000</p>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4 pt-4 border-t border-indigo-700/50">
+                            <div>
+                                <p class="text-xs text-indigo-300 mb-1">총 투자 금액</p>
+                                <p id="total-invested" class="text-lg font-bold text-green-400">$0</p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-indigo-300 mb-1">평균 매수 단가</p>
+                                <p id="avg-price" class="text-lg font-bold text-blue-300">$0</p>
+                            </div>
+                        </div>
+                        
+                        <button onclick="resetPortfolio()" class="w-full py-2 mt-4 bg-white/10 hover:bg-white/20 text-xs font-semibold rounded-lg transition-colors">
+                            포트폴리오 초기화
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2 space-y-8">
+                <div class="glass-card p-6">
+                    <div class="flex items-center justify-between mb-4 px-4">
+                        <h4 class="font-bold text-gray-800">현재 시장 심리 및 봇 판단</h4>
+                        <span id="sentiment-label" class="px-3 py-1 rounded text-xs font-bold uppercase tracking-wider">Neutral</span>
+                    </div>
+                    <p id="ai-status" class="text-sm px-4 mb-4 font-semibold text-indigo-600 leading-relaxed">"중립적인 상황입니다. 기본 금액을 투자합니다."</p>
+                    <div class="chart-container">
+                        <canvas id="gaugeChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="glass-card p-6">
+                    <div class="flex items-center justify-between mb-4 px-4">
+                        <h4 class="font-bold text-gray-800">DCA 매수 가중치 비교 (%)</h4>
+                        <p class="text-xs text-gray-500">기본 1회 구매액($100) 대비 투입 비율</p>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="weightChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. Presentation / Proposal Section -->
+    <section id="proposal" class="max-w-7xl mx-auto mb-20 scroll-mt-24">
+        <div class="text-center mb-12">
+            <span class="text-indigo-600 font-bold tracking-wider uppercase text-sm mb-2 block">Next Step</span>
+            <h2 class="text-3xl md:text-4xl font-extrabold mb-4">프로젝트 구현 계획</h2>
+            <p class="text-gray-600 max-w-2xl mx-auto">시뮬레이터의 로직을 활용하여, 실제 거래소에서 자동으로 코인을 매수하는 실전 봇을 구현하는 로드맵입니다.</p>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-8">
+            <!-- 주제 -->
+            <div class="glass-card p-8 shadow-sm">
+                <div class="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center text-indigo-600 text-2xl mb-6">💡</div>
+                <h3 class="text-xl font-bold mb-3 text-gray-900">해보고 싶은 프로젝트 주제</h3>
+                <p class="text-gray-700 leading-relaxed mb-4">
+                    <strong>"공포/탐욕 지수 기반 자동 적립식 투자(DCA) 봇 개발"</strong>
+                </p>
+                <p class="text-sm text-gray-600 leading-relaxed">
+                    복잡한 요소는 배제하고, 시장의 핵심 심리 지표인 <strong>Fear & Greed Index</strong>에 집중합니다. 매일 정해진 시간에 지수를 확인하고, 하락장(공포)에서는 매수 비중을 늘리고 상승장(탐욕)에서는 매수를 멈추는 직관적인 자동 매매 스크립트를 구현하고자 합니다.
+                </p>
+            </div>
+
+            <!-- 기술/API -->
+            <div class="glass-card p-8 shadow-sm">
+                <div class="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center text-purple-600 text-2xl mb-6">🛠️</div>
+                <h3 class="text-xl font-bold mb-3 text-gray-900">사용하려는 기술 및 API</h3>
+                <div class="space-y-4 mt-4">
+                    <div>
+                        <p class="text-sm font-bold text-gray-800 mb-2">Language & Environment</p>
+                        <span class="tech-tag bg-white shadow-sm border border-gray-100">Python 3</span>
+                        <span class="tech-tag bg-white shadow-sm border border-gray-100">로컬 서버</span>
+                    </div>
+                    <div>
+                        <p class="text-sm font-bold text-gray-800 mb-2">Open APIs</p>
+                        <span class="tech-tag bg-white shadow-sm border border-gray-100">MetaMask API (거래소 연동)</span>
+                        <span class="tech-tag bg-white shadow-sm border border-gray-100">Alternative.me (공포/탐욕 지수 API)</span>
+                    </div>
+                    <div>
+                        <p class="text-sm font-bold text-gray-800 mb-2">Automation & Alert</p>
+                        <span class="tech-tag bg-white shadow-sm border border-gray-100"></span>
+                        <span class="tech-tag bg-white shadow-sm border border-gray-100"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 구현 절차 -->
+            <div class="glass-card p-8 shadow-sm md:col-span-2">
+                <div class="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center text-blue-600 text-2xl mb-6">⚙️</div>
+                <h3 class="text-xl font-bold mb-6 text-gray-900">구현 절차</h3>
+                <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="relative p-4">
+                        <div class="text-4xl font-extrabold text-blue-50 absolute -top-4 -left-2 -z-10">01</div>
+                        <h4 class="font-bold text-gray-800 mb-2 text-sm">시장 데이터 수집</h4>
+                        <p class="text-xs text-gray-600 leading-relaxed">파이썬을 이용해 Alternative.me API를 호출하여 매일의 공포/탐욕 지수를 가져오고 파싱합니다.</p>
+                    </div>
+                    <div class="relative p-4">
+                        <div class="text-4xl font-extrabold text-blue-50 absolute -top-4 -left-2 -z-10">02</div>
+                        <h4 class="font-bold text-gray-800 mb-2 text-sm">매수 비중 계산 알고리즘</h4>
+                        <p class="text-xs text-gray-600 leading-relaxed">수집된 지수에 따라 기본 투자금(예: 1만원) 대비 0% ~ 200%까지 매수 가중치를 차등 적용하는 로직을 작성합니다.</p>
+                    </div>
+                    <div class="relative p-4">
+                        <div class="text-4xl font-extrabold text-blue-50 absolute -top-4 -left-2 -z-10">03</div>
+                        <h4 class="font-bold text-gray-800 mb-2 text-sm">거래소 매수 주문 자동화</h4>
+                        <p class="text-xs text-gray-600 leading-relaxed">MetaMask API를 연동하여, 계산된 투자 금액만큼 지정된 코인(예: 비트코인)을 시장가로 자동 매수합니다.</p>
+                    </div>
+                    <div class="relative p-4">
+                        <div class="text-4xl font-extrabold text-blue-50 absolute -top-4 -left-2 -z-10">04</div>
+                        <h4 class="font-bold text-gray-800 mb-2 text-sm">스케줄링 및 결과 알림</h4>
+                        <p class="text-xs text-gray-600 leading-relaxed">Crontab을 사용해 매일 자정에 스크립트를 자동 실행시키고, 매수 결과와 잔고를 텔레그램으로 전송받습니다.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 예상 결과물 -->
+            <div class="glass-card p-8 shadow-sm md:col-span-2 border border-indigo-200 bg-gradient-to-r from-indigo-50/50 to-white">
+                <div class="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center text-green-600 text-2xl mb-6">🚀</div>
+                <h3 class="text-xl font-bold mb-3 text-gray-900">예상 결과물</h3>
+                <div class="flex flex-col md:flex-row gap-6 items-start">
+                    <p class="text-gray-700 leading-relaxed flex-1">
+                        최종 결과물은 매일 서버에서 알아서 동작하는 <strong>"파이썬 기반 자동 투자 봇"</strong>입니다. <br><br>
+                        사용자가 매일 차트를 확인하며 고민할 필요 없이, 봇이 객관적인 지표(공포/탐욕 지수)만을 바탕으로 기계적인 매수를 진행합니다. 이를 통해 인간의 감정(공포에 팔고 탐욕에 사는 실수)을 완벽히 배제하고, 장기적으로 평단가를 효과적으로 낮추는 <strong>진정한 의미의 스마트 DCA(적립식 투자) 성과</strong>를 달성할 수 있습니다.
+                    </p>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 w-full md:w-64 shrink-0">
+                        <p class="text-xs font-bold text-gray-500 mb-2 uppercase">Key Deliverables</p>
+                        <ul class="text-sm space-y-3 text-gray-700 font-medium">
+                            <li class="flex items-center gap-2"><span class="text-xl">🐍</span> Python 자동매매 스크립트</li>
+                            <li class="flex items-center gap-2"><span class="text-xl">📈</span> 지수 기반 매수 알고리즘</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script>
+    // --- Application State ---
+    const appState = {
+        index: 50,
+        baseInvestment: 100, // 기본 1회 투자금액 $100
+        portfolio: {
+            totalInvested: 0,
+            totalCoins: 0
+        },
+        calculateSentiment: (val) => {
+            if (val <= 25) return { label: 'Extreme Fear', color: '#ef4444', weight: 200, comment: "시장 공포 극대화! 자산을 2배(200%) 투입하여 저점을 강력 매집합니다." };
+            if (val <= 45) return { label: 'Fear', color: '#f97316', weight: 150, comment: "하락장입니다. 매수 강도를 150%로 높여 기회를 선점합니다." };
+            if (val <= 55) return { label: 'Neutral', color: '#94a3b8', weight: 100, comment: "중립적인 횡보장입니다. 정해진 기본 금액(100%)을 매수합니다." };
+            if (val <= 75) return { label: 'Greed', color: '#22c55e', weight: 50, comment: "시장이 과열 조짐을 보입니다. 매수량을 50%로 줄여 리스크를 관리합니다." };
+            return { label: 'Extreme Greed', color: '#16a34a', weight: 0, comment: "극도의 탐욕 구간! 고점 물림을 방지하기 위해 매수를 일시 중단(0%)합니다." };
+        },
+        // 코인 가격 시뮬레이션: 공포(0)일때 $500, 탐욕(100)일때 $1500로 단순화
+        getCurrentCoinPrice: (val) => {
+            return 500 + (val * 10);
+        }
+    };
+
+    // --- Chart Variables ---
+    let gaugeChart, weightChart;
+
+    // --- Chart Initialization ---
+    function initCharts() {
+        const gaugeCtx = document.getElementById('gaugeChart').getContext('2d');
+        const weightCtx = document.getElementById('weightChart').getContext('2d');
+
+        gaugeChart = new Chart(gaugeCtx, {
+            type: 'doughnut',
+            data: {
+                datasets: [{
+                    data: [50, 50],
+                    backgroundColor: ['#4f46e5', '#f3f4f6'],
+                    borderWidth: 0,
+                    circumference: 180,
+                    rotation: 270,
+                    cutout: '80%'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { tooltip: { enabled: false } },
+                layout: { padding: { bottom: 20 } }
+            }
+        });
+
+        weightChart = new Chart(weightCtx, {
+            type: 'bar',
+            data: {
+                labels: ['표준 DCA (항상 $100)', '지수 기반 DCA'],
+                datasets: [{
+                    label: '투입 금액 (%)',
+                    data: [100, 100],
+                    backgroundColor: ['#e5e7eb', '#4f46e5'],
+                    borderRadius: 8,
+                    maxBarThickness: 60
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { 
+                        beginAtZero: true, 
+                        max: 250,
+                        ticks: { callback: value => value + '%' }
+                    },
+                    x: { grid: { display: false } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+
+    // --- Update UI ---
+    function refreshApp() {
+        const sentiment = appState.calculateSentiment(appState.index);
+        const currentPrice = appState.getCurrentCoinPrice(appState.index);
+        
+        // Update Texts
+        document.getElementById('index-value').textContent = appState.index;
+        document.getElementById('current-price').textContent = `$${currentPrice.toLocaleString()}`;
+        document.getElementById('ai-status').textContent = `"${sentiment.comment}"`;
+        
+        const labelEl = document.getElementById('sentiment-label');
+        labelEl.textContent = sentiment.label;
+        labelEl.style.backgroundColor = sentiment.color + '20';
+        labelEl.style.color = sentiment.color;
+
+        // Update Button State
+        const btn = document.getElementById('invest-btn');
+        if (sentiment.weight === 0) {
+            btn.innerHTML = '🛑 매수 중단 (비중 0%)';
+            btn.classList.replace('bg-indigo-600', 'bg-gray-400');
+            btn.classList.add('cursor-not-allowed');
+        } else {
+            btn.innerHTML = `💸 $${(appState.baseInvestment * sentiment.weight / 100)} 매수 집행`;
+            btn.classList.replace('bg-gray-400', 'bg-indigo-600');
+            btn.classList.remove('cursor-not-allowed');
+        }
+
+        // Update Charts
+        gaugeChart.data.datasets[0].data = [appState.index, 100 - appState.index];
+        gaugeChart.data.datasets[0].backgroundColor = [sentiment.color, '#f3f4f6'];
+        gaugeChart.update();
+
+        weightChart.data.datasets[0].data = [100, sentiment.weight];
+        weightChart.data.datasets[0].backgroundColor = ['#e5e7eb', sentiment.color];
+        weightChart.update();
+    }
+
+    // --- Investment Logic ---
+    function simulateInvest() {
+        const sentiment = appState.calculateSentiment(appState.index);
+        if (sentiment.weight === 0) return; // 극도의 탐욕이면 안 삼
+
+        const currentPrice = appState.getCurrentCoinPrice(appState.index);
+        const investAmount = appState.baseInvestment * (sentiment.weight / 100);
+        const coinsBought = investAmount / currentPrice;
+
+        // 포트폴리오 업데이트
+        appState.portfolio.totalInvested += investAmount;
+        appState.portfolio.totalCoins += coinsBought;
+
+        updatePortfolioUI();
+        
+        // 버튼 클릭 효과 애니메이션
+        const btn = document.getElementById('invest-btn');
+        btn.classList.add('scale-95');
+        setTimeout(() => btn.classList.remove('scale-95'), 100);
+    }
+
+    function updatePortfolioUI() {
+        const { totalInvested, totalCoins } = appState.portfolio;
+        
+        document.getElementById('total-coins').textContent = totalCoins.toFixed(4);
+        document.getElementById('total-invested').textContent = `$${totalInvested.toLocaleString()}`;
+        
+        const avgPrice = totalInvested > 0 ? (totalInvested / totalCoins) : 0;
+        document.getElementById('avg-price').textContent = `$${avgPrice.toFixed(2)}`;
+    }
+
+    function resetPortfolio() {
+        appState.portfolio.totalInvested = 0;
+        appState.portfolio.totalCoins = 0;
+        updatePortfolioUI();
+    }
+
+    // --- Events & Boot ---
+    document.getElementById('index-slider').addEventListener('input', (e) => {
+        appState.index = parseInt(e.target.value);
+        refreshApp();
+    });
+
+    window.onload = () => {
+        initCharts();
+        refreshApp();
+        updatePortfolioUI();
+    };
+</script>
+
+</body>
+</html>
